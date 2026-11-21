@@ -53,23 +53,63 @@ example (a b c : Nat) (h : a * b = a * c) (h' : a ≠ 0) : b = c :=
 example {m n : ℕ} (coprime_mn : m.Coprime n) : m ^ 2 ≠ 2 * n ^ 2 := by
   intro sqr_eq
   have : 2 ∣ m := by
-    sorry
+    apply even_of_even_sqr
+    apply dvd_of_mul_right_eq
+    symm
+    exact sqr_eq
   obtain ⟨k, meq⟩ := dvd_iff_exists_eq_mul_left.mp this
   have : 2 * (2 * k ^ 2) = 2 * n ^ 2 := by
     rw [← sqr_eq, meq]
     ring
-  have : 2 * k ^ 2 = n ^ 2 :=
-    sorry
+  have : 2 * k ^ 2 = n ^ 2 := by
+    apply (mul_right_inj' _).mp this
+    norm_num
   have : 2 ∣ n := by
-    sorry
+    apply even_of_even_sqr
+    apply dvd_of_mul_right_eq
+    exact this
   have : 2 ∣ m.gcd n := by
-    sorry
+    expose_names
+    exact Nat.dvd_gcd this_1 this
   have : 2 ∣ 1 := by
-    sorry
+    rw [coprime_mn] at this
+    exact this
   norm_num at this
 
 example {m n p : ℕ} (coprime_mn : m.Coprime n) (prime_p : p.Prime) : m ^ 2 ≠ p * n ^ 2 := by
-  sorry
+  intro sqr_eq
+  have : p ∣ m ^ 2 := by
+    apply dvd_of_mul_right_eq (n ^ 2)
+    symm
+    exact sqr_eq
+  have : p ∣ m  := Nat.Prime.dvd_of_dvd_pow prime_p this
+  obtain ⟨k, meq⟩ := dvd_iff_exists_eq_mul_left.mp this
+  have : p * (p * k ^ 2) = p * n ^ 2 := by
+    rw [← sqr_eq, meq]
+    ring
+  have : p * k ^ 2 = n ^ 2 := by
+    apply (mul_right_inj' _).mp this
+    exact Nat.ne_zero_of_lt (Nat.Prime.two_le prime_p)
+  have : p ∣ n ^ 2 := by
+    apply dvd_of_mul_right_eq (k ^ 2)
+    exact this
+  have : p ∣ n  := Nat.Prime.dvd_of_dvd_pow prime_p this
+  have : p ∣ m.gcd n := by
+    expose_names
+    exact Nat.dvd_gcd this_2 this
+  have : p ∣ 1 := by
+    rw [coprime_mn] at this
+    exact this
+  have : p ≤ 1 := by
+    apply Nat.le_of_dvd
+    apply one_pos
+    exact this
+  have : p ≥ 2 := Nat.Prime.two_le prime_p
+  have : 2 ≤ 1 := by
+    expose_names
+    exact Nat.le_trans this this_9
+  norm_num at this
+
 #check Nat.primeFactorsList
 #check Nat.prime_of_mem_primeFactorsList
 #check Nat.prod_primeFactorsList
@@ -92,30 +132,37 @@ theorem Nat.Prime.factorization' {p : ℕ} (prime_p : p.Prime) :
 
 example {m n p : ℕ} (nnz : n ≠ 0) (prime_p : p.Prime) : m ^ 2 ≠ p * n ^ 2 := by
   intro sqr_eq
-  have nsqr_nez : n ^ 2 ≠ 0 := by simpa
-  have eq1 : Nat.factorization (m ^ 2) p = 2 * m.factorization p := by
-    sorry
-  have eq2 : (p * n ^ 2).factorization p = 2 * n.factorization p + 1 := by
-    sorry
-  have : 2 * m.factorization p % 2 = (2 * n.factorization p + 1) % 2 := by
-    rw [← eq1, sqr_eq, eq2]
-  rw [add_comm, Nat.add_mul_mod_self_left, Nat.mul_mod_right] at this
-  norm_num at this
+  let np := (p * n ^ 2).factorization p
+  have h: 2 ∣ (m ^ 2).factorization p := by
+    have := factorization_pow' m 2 p
+    rw [this]
+    apply Nat.dvd_mul_right 2 (m.factorization p)
+  have h': ¬ 2 ∣ (m ^ 2).factorization p := by
+    intro neq
+    rw [sqr_eq] at neq
+    have nnez : n ^ 2 ≠ 0 := pow_ne_zero 2 nnz
+    have pnez :p ≠ 0 := Nat.Prime.ne_zero prime_p
+    have := factorization_mul' pnez nnez p
+    rw [Nat.Prime.factorization' prime_p] at this
+    rw [factorization_pow'] at this
+    rw [this] at neq
+    omega
+
+  exact h' h
 
 example {m n k r : ℕ} (nnz : n ≠ 0) (pow_eq : m ^ k = r * n ^ k) {p : ℕ} :
     k ∣ r.factorization p := by
-  rcases r with _ | r
-  · simp
-  have npow_nz : n ^ k ≠ 0 := fun npowz ↦ nnz (eq_zero_of_pow_eq_zero npowz)
+  by_cases r0 : r = 0
+  . rw [r0]
+    simp
   have eq1 : (m ^ k).factorization p = k * m.factorization p := by
-    sorry
-  have eq2 : ((r + 1) * n ^ k).factorization p =
-      k * n.factorization p + (r + 1).factorization p := by
-    sorry
-  have : r.succ.factorization p = k * m.factorization p - k * n.factorization p := by
-    rw [← eq1, pow_eq, eq2, add_comm, Nat.add_sub_cancel]
-  rw [this]
-  sorry
+    apply factorization_pow'
+  have nk_nez : n ^ k  ≠ 0 := pow_ne_zero k nnz
+  have eq2 : (r * n ^ k).factorization p = r.factorization p + k * n.factorization p := by
+    rw [← factorization_pow' n k, ← factorization_mul' r0 nk_nez p]
+  have : k * m.factorization p % k = (r.factorization p + k * n.factorization p) % k := by
+    rw [← eq1, pow_eq, eq2]
+  rw [Nat.add_mul_mod_self_left, Nat.mul_mod_right, eq_comm] at this
+  exact Nat.dvd_of_mod_eq_zero this
 
 #check multiplicity
-
