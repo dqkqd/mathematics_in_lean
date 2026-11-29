@@ -86,6 +86,8 @@ def f (n : ℕ) : Int := (↑n)^2
 
 #check ∑ i ∈ range 5, i^2
 #check ∏ i ∈ range 5, i + 1
+#eval ∑ i ∈ range 5, i^2
+#eval ∏ i ∈ range 5, i + 1
 
 variable (g : Nat → Finset Int)
 
@@ -101,11 +103,13 @@ example {α : Type*} [DecidableEq α] (f : α → ℕ)  (s : Finset α) (h : ∀
   | empty => simp
   | @insert a s anins ih =>
     rw [prod_insert anins]
-    apply mul_ne_zero
-    · apply h; apply mem_insert_self
-    apply ih
-    intros x xs
-    exact h x (mem_insert_of_mem xs)
+    simp [Finset.mem_insert] at h ih
+    rcases h with ⟨h1, h2⟩
+    apply Nat.mul_ne_zero
+    . simp [h1]
+    simp
+    exact ih h2
+
 
 noncomputable example (s : Finset ℕ) (h : s.Nonempty) : ℕ := Classical.choose h
 
@@ -155,4 +159,3 @@ variable (s : Finset ℕ)
 example : (↑s : Type) = {x : ℕ // x ∈ s} := rfl
 example : Fintype.card ↑s = s.card := by simp
 end
-
