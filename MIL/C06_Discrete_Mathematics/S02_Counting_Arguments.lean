@@ -42,47 +42,51 @@ end
 
 example (m n : ℕ) (h : m ≥ n) :
     card (range n ∪ (range n).image (fun i ↦ m + i)) = 2 * n := by
-  rw [card_union_of_disjoint, card_range, card_image_of_injective, card_range]; omega
-  . apply add_right_injective
-  . simp [disjoint_iff_ne]; omega
+  rw [card_union_of_disjoint]
+  . rw [card_range, card_image_of_injective, card_range]
+    . omega
+    . apply add_right_injective
+  . simp [disjoint_iff_ne]
+    omega
 
 def triangle (n : ℕ) : Finset (ℕ × ℕ) := {p ∈ range (n+1) ×ˢ range (n+1) | p.1 < p.2}
 
 example (n : ℕ) : #(triangle n) = (n + 1) * n / 2 := by
   have : triangle n = (range (n+1)).biUnion (fun j ↦ (range j).image (., j)) := by
-    ext p
-    simp only [triangle, mem_filter, mem_product, mem_range, mem_biUnion, mem_image]
-    constructor
-    . rintro ⟨⟨hp1, hp2⟩, hp3⟩
-      use p.2, hp2, p.1, hp3
-    . rintro ⟨p1, hp1, p2, hp2, rfl⟩
-      omega
+    ext ⟨p1, p2⟩
+    simp [triangle]
+    rintro p1ltp2 p2len
+    exact le_trans (le_of_lt p1ltp2) p2len
   rw [this, card_biUnion]; swap
-  · -- take care of disjointness first
-    intro x _ y _ xney
+  . intro x _ y _ xney
     simp [disjoint_iff_ne, xney]
-  -- continue the calculation
   transitivity (∑ i ∈ range (n + 1), i)
-  · congr; ext i
+  . congr; ext i
     rw [card_image_of_injective, card_range]
-    intros i1 i2; simp
-  rw [sum_range_id]; rfl
+    . intro i1 i2; simp
+  rw [sum_range_id]
+  simp
 
 example (n : ℕ) : #(triangle n) = (n + 1) * n / 2 := by
   have : triangle n ≃ Σ i : Fin (n + 1), Fin i.val :=
-    { toFun := by
-        rintro ⟨⟨i, j⟩, hp⟩
-        have : (i ≤ n ∧ j ≤ n) ∧ i < j := by simpa [triangle] using hp
-        exact ⟨⟨j, by linarith⟩, ⟨i, by linarith⟩⟩
-      invFun := by
-        rintro ⟨i, j⟩
-        use ⟨j, i⟩
-        suffices j ≤ n ∧ i ≤ n by simpa [triangle]
-        constructor <;> linarith [i.2, j.2]
-      left_inv := by intro i; rfl
-      right_inv := by intro i; rfl }
-  rw [←Fintype.card_coe]
-  trans; apply (Fintype.card_congr this)
+  {
+    toFun := by
+      rintro ⟨⟨i, j⟩, hp⟩
+      have : (i ≤ n ∧ j ≤ n) ∧ i < j := by simpa [triangle] using hp
+      exact ⟨⟨j, by linarith⟩, ⟨i, by linarith⟩⟩
+    invFun := by
+      rintro ⟨⟨j, hj⟩, ⟨i, hi⟩⟩
+      use ⟨i, j⟩
+      simp [triangle]
+      have h1: j ≤ n := by linarith
+      have h2: i < j := by linarith
+      omega
+    left_inv := by intro i; rfl
+    right_inv := by intro i; rfl
+  }
+  rw [← Fintype.card_coe]
+  trans;
+  apply (Fintype.card_congr this)
   rw [Fintype.card_sigma, sum_fin_eq_sum_range]
   convert! Finset.sum_range_id (n + 1)
   simp_all
@@ -92,17 +96,68 @@ example (n : ℕ) : #(triangle n) = (n + 1) * n / 2 := by
   let turn (p : ℕ × ℕ) : ℕ × ℕ := (n - 1 - p.1, n - p.2)
   calc 2 * #(triangle n)
       = #(triangle n) + #(triangle n) := by
-          sorry
+          rw [two_mul]
     _ = #(triangle n) + #(triangle n |>.image turn) := by
-          sorry
+          have : #(triangle n) =  #(triangle n |>.image turn) := by
+            simp [triangle, turn]
+            rw [Finset.card_image_iff.mpr]
+            intro ⟨x1, y1⟩ hp1 ⟨x2, y2⟩ hp2
+            simp_all
+            omega
+          rw [this]
     _ = #(range n ×ˢ range (n + 1)) := by
-          sorry
+          rw [← card_union_of_disjoint]
+          . congr; ext i
+            constructor
+            . rintro h
+              rcases Finset.mem_union.mp h with h | h
+              . simp [triangle] at *
+                omega
+              simp [triangle, turn] at *
+              rcases h with ⟨a, b, ⟨h1, h2, heq⟩⟩
+              omega
+            simp
+            rintro i1 i2
+            by_cases h: i.1 < i.2
+            . left
+              simp [triangle]
+              omega
+            right
+            push Not at h
+            simp [triangle, turn]
+            use (n - 1 - i.1), (n - i.2)
+            constructor
+            . omega
+            ext <;> omega
+          simp [disjoint_iff_ne, triangle, turn]
+          omega
     _ = (n + 1) * n := by
-          sorry
+          simp
+          rw [mul_comm]
 
 def triangle' (n : ℕ) : Finset (ℕ × ℕ) := {p ∈ range n ×ˢ range n | p.1 ≤ p.2}
 
-example (n : ℕ) : #(triangle' n) = #(triangle n) := by sorry
+example (n : ℕ) : #(triangle' n) = #(triangle n) := by
+  let turn (p : ℕ × ℕ) : ℕ × ℕ := (n - p.2, n - 1 - p.1)
+  symm;
+  calc #(triangle n) = #(triangle n |>.image turn) := by
+        simp [triangle, turn]
+        rw [Finset.card_image_iff.mpr]
+        intro ⟨x1, y1⟩ hp1 ⟨x2, y2⟩ hp2
+        simp_all
+        omega
+     _ = #(triangle' n) := by
+        simp [triangle, turn, triangle']
+        congr; ext x; simp
+        constructor
+        . rintro ⟨_, _, _, hx⟩
+          subst hx
+          omega
+        rintro _
+        use n - 1 - x.2, n - x.1
+        constructor
+        . omega
+        ext <;> omega
 
 section
 open Classical
@@ -113,14 +168,19 @@ theorem doubleCounting {α β : Type*} (s : Finset α) (t : Finset β)
     (h_left : ∀ a ∈ s, 3 ≤ #{b ∈ t | r a b})
     (h_right : ∀ b ∈ t, #{a ∈ s | r a b} ≤ 1) :
     3 * #(s) ≤ #(t) := by
-  calc 3 * #(s)
-      = ∑ a ∈ s, 3                               := by simp [mul_comm]
-    _ ≤ ∑ a ∈ s, #({b ∈ t | r a b})              := sum_le_sum h_left
-    _ = ∑ a ∈ s, ∑ b ∈ t, if r a b then 1 else 0 := by simp
-    _ = ∑ b ∈ t, ∑ a ∈ s, if r a b then 1 else 0 := sum_comm
-    _ = ∑ b ∈ t, #({a ∈ s | r a b})              := by simp
-    _ ≤ ∑ b ∈ t, 1                               := sum_le_sum h_right
-    _ ≤ #(t)                                     := by simp
+    calc
+      3 * #(s) = 3 * ∑ a ∈ s, 1 := by
+        congr 1;
+        apply card_eq_sum_ones
+      _ = ∑ a ∈ s, 3 := mul_sum s (fun i ↦ 1) 3
+      _ ≤ ∑ a ∈ s, #{b ∈ t | r a b } := sum_le_sum h_left
+      _ = ∑ a ∈ s, ∑ b ∈ t, if r a b then 1 else 0 := by simp
+      _ = ∑ b ∈ t, ∑ a ∈ s, if r a b then 1 else 0 := sum_comm
+      _ = ∑ b ∈ t, #{a ∈ s | r a b } := by simp
+      _ ≤ ∑ b ∈ t, 1 := sum_le_sum h_right
+      _ = #(t) := by
+        symm;
+        apply card_eq_sum_ones
 
 example (m k : ℕ) (h : m ≠ k) (h' : m / 2 = k / 2) : m = k + 1 ∨ k = m + 1 := by omega
 
@@ -128,10 +188,20 @@ example {n : ℕ} (A : Finset ℕ)
     (hA : #(A) = n + 1)
     (hA' : A ⊆ range (2 * n)) :
     ∃ m ∈ A, ∃ k ∈ A, Nat.Coprime m k := by
-  have : ∃ t ∈ range n, 1 < #({u ∈ A | u / 2 = t}) := by
-    apply exists_lt_card_fiber_of_mul_lt_card_of_maps_to
-    · sorry
-    · sorry
-  rcases this with ⟨t, ht, ht'⟩
-  simp only [one_lt_card, mem_filter] at ht'
-  sorry
+
+  have hf : ∀ x ∈ A, x / 2 ∈ range n := by
+    intro x xA
+    rw [mem_range, ]
+    apply Nat.div_lt_of_lt_mul
+    exact mem_range.mp (hA' xA)
+
+  have hn : #(range n) * 1 < #(A) := by
+    simp [hA]
+  have h := exists_lt_card_fiber_of_mul_lt_card_of_maps_to hf hn
+  rcases h with ⟨y, yn, hy⟩
+  simp only [one_lt_card, mem_filter] at hy
+
+  rcases hy with ⟨m, hm, k, hk, hmk⟩
+  have : m = k + 1 ∨ k = m + 1 := by omega
+  use m, hm.1, k, hk.1
+  rcases this with h | h <;> simp [h]
