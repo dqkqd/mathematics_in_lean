@@ -11,19 +11,16 @@ def fac : ℕ → ℕ
 
 theorem fac_pos (n : ℕ) : 0 < fac n := by
   induction' n with n ih
-  · rw [fac]
-    exact zero_lt_one
+  . simp [fac]
   rw [fac]
-  exact mul_pos n.succ_pos ih
+  exact Nat.succ_mul_pos n ih
 
 example (n : ℕ) : 0 < fac n := by
   induction n
-  case zero =>
-    rw [fac]
-    exact zero_lt_one
+  case zero => simp [fac]
   case succ n ih =>
     rw [fac]
-    exact mul_pos n.succ_pos ih
+    exact Nat.succ_mul_pos n ih
 
 example (n : ℕ) : 0 < fac n := by
   induction n with
@@ -82,7 +79,9 @@ where aux
 theorem fib'.aux_eq (m n : ℕ) : fib'.aux n (fib m) (fib (m + 1)) = fib (n + m) := by
   induction n generalizing m with
   | zero => simp [fib'.aux]
-  | succ n ih => rw [fib'.aux, ←fib_add_two, ih, add_assoc, add_comm 1]
+  | succ n ih =>
+    rw [fib'.aux, ← fib_add_two, ih, add_assoc, add_comm 1]
+
 
 theorem fib'_eq_fib : fib' = fib := by
   ext n
@@ -95,7 +94,7 @@ theorem fib_add (m n : ℕ) : fib (m + n + 1) = fib m * fib n + fib (m + 1) * fi
   | zero => simp
   | succ n ih =>
     specialize ih (m + 1)
-    rw [add_assoc m 1 n, add_comm 1 n] at ih
+    rw [add_assoc m 1, add_comm 1 n] at ih
     simp only [fib_add_two, ih]
     ring
 
@@ -108,26 +107,37 @@ theorem fib_add' : ∀ m n, fib (m + n + 1) = fib m * fib n + fib (m + 1) * fib 
     ring
 
 example (n : ℕ): (fib n) ^ 2 + (fib (n + 1)) ^ 2 = fib (2 * n + 1) := by
-  sorry
+  calc
+    (fib n) ^ 2 + (fib (n + 1)) ^ 2
+      = (fib n) * (fib n) + (fib (n + 1)) * (fib (n + 1)) := by ring
+    _ = fib (n + n + 1) := by
+      rw [fib_add n n]
+    _ = fib (2 * n + 1) := by ring_nf
+
 #check (@Nat.not_prime_iff_exists_dvd_lt :
   ∀ {n : ℕ}, 2 ≤ n → (¬Nat.Prime n ↔ ∃ m, m ∣ n ∧ 2 ≤ m ∧ m < n))
 
 theorem ne_one_iff_exists_prime_dvd : ∀ {n}, n ≠ 1 ↔ ∃ p : ℕ, p.Prime ∧ p ∣ n
-  | 0 => by simpa using Exists.intro 2 Nat.prime_two
-  | 1 => by simp [Nat.not_prime_one]
+  | 0 => by
+    simp
+    use 2
+    exact Nat.prime_two
+  | 1 => by
+    simp
+    exact Nat.not_prime_one
   | n + 2 => by
-    have hn : n + 2 ≠ 1 := by omega
-    simp only [Ne, not_false_iff, true_iff, hn]
-    by_cases h : Nat.Prime (n + 2)
-    · use n + 2, h
-    · have : 2 ≤ n + 2 := by omega
-      rw [Nat.not_prime_iff_exists_dvd_lt this] at h
-      rcases h with ⟨m, mdvdn, mge2, -⟩
-      have : m ≠ 1 := by omega
+    simp
+    by_cases np: Nat.Prime (n + 2)
+    . use (n + 2)
+    . have : 2 ≤ n + 2 := by omega
+      rw [Nat.not_prime_iff_exists_dvd_lt this] at np
+      rcases np with ⟨m, mdvd, mge2, _⟩
+      have: m ≠ 1 := by omega
       rw [ne_one_iff_exists_prime_dvd] at this
-      rcases this with ⟨p, primep, pdvdm⟩
-      use p, primep
-      exact pdvdm.trans mdvdn
+      rcases this with ⟨p, pp, pdvdm⟩
+      have : p ∣ n + 2 := by
+        apply dvd_trans pdvdm mdvd
+      use p
 
 theorem zero_lt_of_mul_eq_one (m n : ℕ) : n * m = 1 → 0 < n ∧ 0 < m := by
   cases n <;> cases m <;> simp
@@ -135,4 +145,3 @@ theorem zero_lt_of_mul_eq_one (m n : ℕ) : n * m = 1 → 0 < n ∧ 0 < m := by
 example (m n : ℕ) : n*m = 1 → 0 < n ∧ 0 < m := by
   rcases m with (_ | m); simp
   rcases n with (_ | n) <;> simp
-
