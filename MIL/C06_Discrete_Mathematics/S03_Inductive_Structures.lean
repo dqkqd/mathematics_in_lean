@@ -44,12 +44,15 @@ open List
 
 theorem append_nil : ∀ as : List α, as ++ [] = as
   | [] => rfl
-  | a :: as => by rw [cons_append, append_nil as]
+  | a :: as => by
+    rw [cons_append, append_nil as]
 
 theorem map_map (f : α → β) (g : β → γ) :
     ∀ as : List α, map g (map f as) = map (g ∘ f) as
   | [] => rfl
-  | a :: as => by rw [map_cons, map_cons, map_cons, map_map f g as]; rfl
+  | a :: as => by
+    rw [map_cons, map_cons, map_cons, map_map f g as]
+    rfl
 
 theorem append_nil' : as ++ [] = as := by
   induction' as with a as ih
@@ -62,12 +65,30 @@ theorem map_map' (f : α → β) (g : β → γ) (as : List α) :
   . rfl
   . simp [map, ih]
 
-def reverse : List α → List α := sorry
+def reverse : List α → List α
+  | [] => []
+  | a :: as => (reverse as) ++ [a]
+
+#eval reverse [1,2,3,4,5,6]
+
+theorem cons_append {α : Type*} (a : α) (as : List α) (bs : List α) :
+    (a :: as) ++ bs = a :: as ++ bs := rfl
 
 theorem reverse_append (as bs : List α) : reverse (as ++ bs) = reverse bs ++ reverse as := by
-  sorry
+  cases as with
+   | nil => rw [nil_append, reverse, append_nil]
+   | cons a as =>
+    calc
+     reverse (a :: as ++ bs) = reverse (as ++ bs) ++ [a] := by simp [reverse]
+     _ = reverse (bs) ++ reverse (as) ++ [a] := by rw [reverse_append]
+     _ = reverse (bs) ++ reverse (a :: as) := by simp [reverse]
 
-theorem reverse_reverse (as : List α) : reverse (reverse as) = as := by sorry
+theorem reverse_reverse (as : List α) : reverse (reverse as) = as := by
+  cases as with
+  | nil => rw [reverse, reverse]
+  | cons a as =>
+      rw [reverse, reverse_append, reverse_reverse, reverse, reverse, nil_append]
+      simp
 
 end MyListSpace3
 
@@ -86,26 +107,48 @@ def depth : BinTree → ℕ
   | node l r => max (depth l) (depth r) + 1
 
 theorem size_le : ∀ t : BinTree, size t ≤ 2^depth t - 1
-  | empty    => Nat.zero_le _
+  | empty => by
+    rw [size]
+    apply Nat.zero_le
   | node l r => by
-    simp only [depth, size]
-    calc l.size + r.size + 1
-      ≤ (2^l.depth - 1) + (2^r.depth - 1) + 1 := by
-          gcongr <;> apply size_le
-    _ ≤ (2 ^ max l.depth r.depth - 1) + (2 ^ max l.depth r.depth - 1) + 1 := by
-          gcongr <;> simp
-    _ ≤ 2 ^ (max l.depth r.depth + 1) - 1 := by
-          have : 0 < 2 ^ max l.depth r.depth := by simp
-          omega
+    rw [size, depth]
+    calc
+      (size l) + (size r) + 1 ≤ (2^depth l - 1) + (2^depth r - 1) + 1 := by
+        gcongr <;> apply size_le
+      _ = 2^depth l + 2^depth r - 1 := by
+        have : 2^depth l ≥ 1 := by apply Nat.one_le_two_pow
+        have : 2^depth r ≥ 1 := by apply Nat.one_le_two_pow
+        omega
+      _ ≤ 2^(max l.depth r.depth + 1) - 1 := by
+        have : 2^depth l ≤ 2^(max l.depth r.depth) := by
+          apply Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
+        have : 2^depth r ≤ 2^(max l.depth r.depth) := by
+          apply Nat.pow_le_pow_right (by norm_num) (le_max_right _ _)
+        omega
 
-theorem depth_le_size : ∀ t : BinTree, depth t ≤ size t := by sorry
+theorem depth_le_size : ∀ t : BinTree, depth t ≤ size t
+  | empty => by rw [size, depth]
+  | node l r => by
+    simp only [size, depth]
+    calc
+      max l.depth r.depth + 1 ≤ max l.size r.size + 1 := by
+        gcongr <;> apply depth_le_size
+      _ ≤ l.size + r.size + 1 := by
+        omega
 
-def flip : BinTree → BinTree := sorry
+def flip : BinTree → BinTree
+ | empty => empty
+ | node l r => node (flip r) (flip l)
 
 example: flip  (node (node empty (node empty empty)) (node empty empty)) =
-    node (node empty empty) (node (node empty empty) empty) := sorry
+    node (node empty empty) (node (node empty empty) empty) := rfl
 
-theorem size_flip : ∀ t, size (flip t) = size t := by sorry
+theorem size_flip : ∀ t, size (flip t) = size t
+ | empty => by rw [flip, size]
+ | node l r => by
+    rw [flip, size, size, size_flip, size_flip]
+    omega
+
 end BinTree
 
 inductive PropForm : Type where
@@ -132,14 +175,14 @@ def vars : PropForm → Finset ℕ
 
 theorem eval_eq_eval : ∀ (A : PropForm) (v1 v2 : ℕ → Bool),
     (∀ n ∈ A.vars, v1 n = v2 n) → A.eval v1 = A.eval v2
-  | var n, v1, v2, h    => by simp_all [vars, eval]
-  | fls, v1, v2, h      => by simp_all [eval]
+  | var n, v1, v2, h => by simp_all [eval, vars]
+  | fls, v1, v2, h => by simp [eval]
   | conj A B, v1, v2, h => by
-      simp_all [vars, eval, eval_eq_eval A v1 v2, eval_eq_eval B v1 v2]
+    simp_all [vars, eval, eval_eq_eval A v1 v2, eval_eq_eval B v1 v2]
   | disj A B, v1, v2, h => by
-      simp_all [vars, eval, eval_eq_eval A v1 v2, eval_eq_eval B v1 v2]
+    simp_all [vars, eval, eval_eq_eval A v1 v2, eval_eq_eval B v1 v2]
   | impl A B, v1, v2, h => by
-      simp_all [vars, eval, eval_eq_eval A v1 v2, eval_eq_eval B v1 v2]
+    simp_all [vars, eval, eval_eq_eval A v1 v2, eval_eq_eval B v1 v2]
 
 theorem eval_eq_eval' (A : PropForm) (v1 v2 : ℕ → Bool) (h : ∀ n ∈ A.vars, v1 n = v2 n) :
     A.eval v1 = A.eval v2 := by
@@ -153,9 +196,30 @@ def subst : PropForm → ℕ → PropForm → PropForm
   | impl A B, m, C => impl (A.subst m C) (B.subst m C)
 
 theorem subst_eq_of_not_mem_vars :
-    ∀ (A : PropForm) (n : ℕ) (C : PropForm), n ∉ A.vars → A.subst n C = A := sorry
+    ∀ (A : PropForm) (n : ℕ) (C : PropForm), n ∉ A.vars → A.subst n C = A
+  | var n, m, C, _ => by
+    simp_all [vars, subst]
+    tauto
+  | fls, m, C, _ => by simp_all [subst]
+  | conj A B, m, C, _ => by
+    simp_all [vars, subst, subst_eq_of_not_mem_vars]
+  | disj A B, m, C, _ => by
+    simp_all [vars, subst, subst_eq_of_not_mem_vars]
+  | impl A B, m, C, _ => by
+    simp_all [vars, subst, subst_eq_of_not_mem_vars]
 
 theorem subst_eval_eq : ∀ (A : PropForm) (n : ℕ) (C : PropForm) (v : ℕ → Bool),
-  (A.subst n C).eval v = A.eval (fun m => if m = n then C.eval v else v m) := sorry
+  (A.subst n C).eval v = A.eval (fun m => if m = n then C.eval v else v m)
+  | var n, m, C, v => by
+    simp_all [subst, eval]
+    apply apply_ite_left
+  | fls, m, C, v => by
+    simp_all [subst, eval]
+  | conj A B, m, C, v => by
+    simp_all [subst, eval, subst_eval_eq]
+  | disj A B, m, C, v => by
+    simp_all [subst, eval, subst_eval_eq]
+  | impl A B, m, C, v => by
+    simp_all [subst, eval, subst_eval_eq]
 
 end PropForm
