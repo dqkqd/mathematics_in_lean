@@ -85,14 +85,16 @@ theorem addAlt_comm (a b : Point) : addAlt a b = addAlt b a := by
   repeat apply add_comm
 
 protected theorem add_assoc (a b c : Point) : (a.add b).add c = a.add (b.add c) := by
-  sorry
+  rw [add, add, add, add]
+  ext <;> dsimp
+  repeat apply add_assoc
 
 def smul (r : ℝ) (a : Point) : Point :=
-  sorry
+  ⟨r * a.x, r * a.y, r * a.z⟩
 
 theorem smul_distrib (r : ℝ) (a b : Point) :
     (smul r a).add (smul r b) = smul r (a.add b) := by
-  sorry
+  simp [smul, add, mul_add]
 
 end Point
 
@@ -130,8 +132,27 @@ def midpoint (a b : StandardTwoSimplex) : StandardTwoSimplex
   sum_eq := by field_simp; linarith [a.sum_eq, b.sum_eq]
 
 def weightedAverage (lambda : Real) (lambda_nonneg : 0 ≤ lambda) (lambda_le : lambda ≤ 1)
-    (a b : StandardTwoSimplex) : StandardTwoSimplex :=
-  sorry
+    (a b : StandardTwoSimplex) : StandardTwoSimplex where
+  x := lambda * a.x + (1 - lambda) * b.x
+  y := lambda * a.y + (1 - lambda) * b.y
+  z := lambda * a.z + (1 - lambda) * b.z
+  x_nonneg := by
+    apply add_nonneg
+    . apply mul_nonneg lambda_nonneg a.x_nonneg
+    apply mul_nonneg (sub_nonneg_of_le lambda_le) b.x_nonneg
+  y_nonneg := by
+    apply add_nonneg
+    . apply mul_nonneg lambda_nonneg a.y_nonneg
+    apply mul_nonneg (sub_nonneg_of_le lambda_le) b.y_nonneg
+  z_nonneg := by
+    apply add_nonneg
+    . apply mul_nonneg lambda_nonneg a.z_nonneg
+    apply mul_nonneg (sub_nonneg_of_le lambda_le) b.z_nonneg
+  sum_eq := by
+    calc
+      lambda * a.x + (1 - lambda) * b.x + (lambda * a.y + (1 - lambda) * b.y) + (lambda * a.z + (1 - lambda) * b.z) =
+        lambda * (a.x + a.y + a.z) - lambda * (b.x + b.y + b.z) + (b.x + b.y + b.z) := by ring
+      _ = 1 := by simp [a.sum_eq, b.sum_eq]
 
 end
 
@@ -151,13 +172,10 @@ def midpoint (n : ℕ) (a b : StandardSimplex n) : StandardSimplex n
   V i := (a.V i + b.V i) / 2
   NonNeg := by
     intro i
-    apply div_nonneg
-    · linarith [a.NonNeg i, b.NonNeg i]
-    norm_num
+    apply div_nonneg _ zero_le_two
+    apply add_nonneg (a.NonNeg i) (b.NonNeg i)
   sum_eq_one := by
-    simp [div_eq_mul_inv, ← Finset.sum_mul, Finset.sum_add_distrib,
-      a.sum_eq_one, b.sum_eq_one]
-    norm_num
+    simp [← Finset.sum_div, Finset.sum_add_distrib, a.sum_eq_one, b.sum_eq_one]
 
 end StandardSimplex
 
@@ -210,4 +228,3 @@ variable (s : StdSimplex)
 #check s.2
 
 end
-
