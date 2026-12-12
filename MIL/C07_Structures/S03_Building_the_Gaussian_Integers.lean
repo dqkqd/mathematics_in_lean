@@ -161,6 +161,9 @@ def div' (a b : ℤ) :=
 def mod' (a b : ℤ) :=
   (a + b / 2) % b - b / 2
 
+#eval div' 5 3
+#eval mod' 5 3
+
 theorem div'_add_mod' (a b : ℤ) : b * div' a b + mod' a b = a := by
   rw [div', mod']
   linarith [Int.mul_ediv_add_emod (a + b / 2) b]
@@ -168,7 +171,9 @@ theorem div'_add_mod' (a b : ℤ) : b * div' a b + mod' a b = a := by
 theorem abs_mod'_le (a b : ℤ) (h : 0 < b) : |mod' a b| ≤ b / 2 := by
   rw [mod', abs_le]
   constructor
-  · linarith [Int.emod_nonneg (a + b / 2) h.ne']
+  . simp
+    apply emod_nonneg
+    linarith
   have := Int.emod_lt_of_pos (a + b / 2) h
   have := Int.mul_ediv_add_emod b 2
   have := Int.emod_lt_of_pos b zero_lt_two
@@ -180,7 +185,20 @@ end Int
 
 theorem square_add_sq_eq_zero {α : Type*} [Ring α] [LinearOrder α] [IsStrictOrderedRing α]
     (x y : α) : x ^ 2 + y ^ 2 = 0 ↔ x = 0 ∧ y = 0 := by
-  sorry
+  constructor
+  . rintro h
+    have xge: x ^ 2 ≥ 0 := pow_two_nonneg x
+    have yge: y ^ 2 ≥ 0 := pow_two_nonneg y
+    have xle: 0 ≥ x ^ 2 := by rw [← h]; simp [yge]
+    have yle: 0 ≥ y ^ 2 := by rw [← h]; simp [xge]
+    have: x ^ 2 = 0 := le_antisymm xle xge
+    have: y ^ 2 = 0 := le_antisymm yle yge
+    constructor <;> apply sq_eq_zero_iff.mp <;> omega
+
+  rintro ⟨hx, hy⟩
+  rw [hx, hy]
+  simp
+
 namespace GaussInt
 
 def norm (x : GaussInt) :=
@@ -188,13 +206,28 @@ def norm (x : GaussInt) :=
 
 @[simp]
 theorem norm_nonneg (x : GaussInt) : 0 ≤ norm x := by
-  sorry
+  rw [norm]
+  apply add_nonneg <;> apply pow_two_nonneg
+
 theorem norm_eq_zero (x : GaussInt) : norm x = 0 ↔ x = 0 := by
-  sorry
+  rw [norm]
+  simp [zero_def, ext_iff]
+  apply square_add_sq_eq_zero
+
 theorem norm_pos (x : GaussInt) : 0 < norm x ↔ x ≠ 0 := by
-  sorry
+  constructor
+  . rintro h xne0
+    have: norm x = 0 := (GaussInt.norm_eq_zero x).mpr xne0
+    exact h.ne' this
+  intro h
+  contrapose! h
+  have: norm x = 0 := le_antisymm h (norm_nonneg x)
+  exact (norm_eq_zero x).mp this
+
 theorem norm_mul (x y : GaussInt) : norm (x * y) = norm x * norm y := by
-  sorry
+  simp [norm]
+  linarith
+
 def conj (x : GaussInt) : GaussInt :=
   ⟨x.re, -x.im⟩
 
@@ -223,22 +256,27 @@ theorem mod_def (x y : GaussInt) : x % y = x - y * (x / y) :=
 
 theorem norm_mod_lt (x : GaussInt) {y : GaussInt} (hy : y ≠ 0) :
     (x % y).norm < y.norm := by
-  have norm_y_pos : 0 < norm y := by rwa [norm_pos]
+  have norm_y_pos : 0 < norm y := by
+    rw [norm_pos]
+    exact hy
   have H1 : x % y * conj y = ⟨Int.mod' (x * conj y).re (norm y), Int.mod' (x * conj y).im (norm y)⟩
-  · ext <;> simp [Int.mod'_eq, mod_def, div_def, norm] <;> ring
-  have H2 : norm (x % y) * norm y ≤ norm y / 2 * norm y
-  · calc
-      norm (x % y) * norm y = norm (x % y * conj y) := by simp only [norm_mul, norm_conj]
-      _ = |Int.mod' (x.re * y.re + x.im * y.im) (norm y)| ^ 2
-          + |Int.mod' (-(x.re * y.im) + x.im * y.re) (norm y)| ^ 2 := by simp [H1, norm, sq_abs]
-      _ ≤ (y.norm / 2) ^ 2 + (y.norm / 2) ^ 2 := by gcongr <;> apply Int.abs_mod'_le _ _ norm_y_pos
-      _ = norm y / 2 * (norm y / 2 * 2) := by ring
-      _ ≤ norm y / 2 * norm y := by gcongr; apply Int.ediv_mul_le; norm_num
-  calc norm (x % y) ≤ norm y / 2 := le_of_mul_le_mul_right H2 norm_y_pos
-    _ < norm y := by
-        apply Int.ediv_lt_of_lt_mul
-        · norm_num
-        · linarith
+  . ext <;> simp [Int.mod'_eq, mod_def, div_def, norm] <;> ring
+  have H2 : norm (x % y) * norm y ≤ norm y / 2 * norm y := by
+    calc
+      norm (x % y) * norm y = norm (x % y) * norm (conj y) := by simp [norm_conj]
+      _ = norm (x % y * conj y) := by simp [norm_mul]
+      _ = |Int.mod' (x * conj y).re (norm y)| ^ 2 + |Int.mod' (x * conj y).im (norm y)| ^ 2 := by simp [H1, norm]
+      _ = |Int.mod' (x.re * y.re + x.im * y.im) (norm y)| ^ 2 + |Int.mod' (-(x.re * y.im) + x.im * y.re) (norm y)| ^ 2 := by simp
+      _ ≤ (y.norm / 2) ^ 2 + (y.norm / 2) ^ 2 := by
+        gcongr <;> apply Int.abs_mod'_le _ _ norm_y_pos
+      _ = (norm y / 2) * (y.norm / 2 * 2) := by ring
+      _ ≤ norm y / 2 * norm y := by
+        have : y.norm / 2 * 2 ≤ norm y := by omega
+        apply Int.mul_le_mul_of_nonneg_left this
+        omega
+  calc
+    norm (x % y) ≤ norm y / 2 := Int.le_of_mul_le_mul_right H2 norm_y_pos
+    _ < norm y := by omega
 
 theorem coe_natAbs_norm (x : GaussInt) : (x.norm.natAbs : ℤ) = x.norm :=
   Int.natAbs_of_nonneg (norm_nonneg _)
